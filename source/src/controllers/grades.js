@@ -1,0 +1,69 @@
+const db = require('../config/db'); const { log } = require('../services/audit');
+async function renderFor(req, res, studentId) {
+    const [s] = await db.execute('SELECT st.id,st.student_number,st.department,u.display_name FROM students st JOIN users u ON u.id=st.user_id WHERE st.id=?', [studentId]);
+    if (!s.length) return res.status(404).render('error', {
+        title: 'Not found',
+        message: 'Student record not found.'
+    });
+    if (req.user.roles.includes('Student')) {
+        const [own] = await db.execute('SELECT id FROM students WHERE id=? AND user_id=?', [studentId, req.user.id]);
+        if (!own.length) {
+            await log({
+                actor: req.user.id, event: 'REJECTED_OTHER_USER_RECORD_ACCESS', target: 'STUDENT', targetId: studentId, result: 'DENIED', details: { action: 'VIEW_GRADES' },
+                req
+            });
+            return res.status(403).render('error', { title: 'Access denied', message: 'You may access only your own records.' });
+        }
+    }
+    else if (req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar')) {
+        const [scope] = await db.execute('SELECT 1 FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.student_id=? AND c.lecturer_user_id=? LIMIT 1', [studentId, req.user.id]);
+        if (!scope.length)
+            return res.status(403).render('error', {
+                title: 'Access denied', message: 'Student is outside your assigned course scope.'
+            });
+    }
+    else if (!req.user.roles.includes('Registrar'))
+        return res.status(403).render('error', { title: 'Access denied', message: 'Your role cannot view grades.' });
+    const gradeSql = 'SELECT g.id,g.grade,c.id course_id,c.course_code,c.course_name,g.updated_at FROM grades g JOIN courses c ON c.id=g.course_id JOIN enrollments e ON e.student_id=g.student_id AND e.course_id=g.course_id WHERE g.student_id=?' + (req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') ? ' AND c.lecturer_user_id=?' : '') + ' ORDER BY c.course_code';
+    const gradeParams = req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') ? [studentId, req.user.id] : [studentId];
+    const [grades] = await db.execute(gradeSql, gradeParams);
+    res.render('grades', { student: s[0], grades, canModify: req.user.roles.includes('Lecturer') });
+}
+async function mine(req, res, next) {
+    try {
+        const [s] = await db.execute('SELECT id FROM students WHERE user_id=?', [req.user.id]);
+        if (!s.length) return res.status(404).render('error', { title: 'Not found', message: 'Student profile not found.' });
+        return renderFor(req, res, s[0].id);
+    } catch (e) {
+        next(e)
+    }
+}
+async function byId(req, res, next) {
+    try {
+        return await renderFor(req, res, Number(req.params.studentId));
+    } catch (e) {
+        next(e)
+    }
+}
+async function save(req, res, next) {
+    try {
+        const studentId = Number(req.body.studentId),
+            courseId = Number(req.body.courseId),
+            grade = Number(req.body.grade);
+        const [c] = await db.execute('SELECT id,lecturer_user_id FROM courses WHERE id=?', [courseId]);
+        const [en] = await db.execute('SELECT id FROM enrollments WHERE student_id=? AND course_id=?', [studentId, courseId]);
+        const ok = req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') && !req.user.roles.includes('Security Auditor') && !(await db.execute('SELECT 1 FROM students WHERE id=? AND user_id=?',[studentId,req.user.id]))[0].length && c.length && Number(c[0].lecturer_user_id) === Number(req.user.id) && en.length;
+        if (!ok) {
+            await log({
+                actor: req.user.id, event: 'REJECTED_GRADE_MODIFICATION',
+                target: 'GRADE',
+                targetId: `student:${studentId};course:${courseId}`,
+                result: 'DENIED',
+                details: {}, req
+            });
+            return res.status(403).render('error', { title: 'Access denied', message: 'Grade modification is not permitted.' });
+        }
+        await db.execute('INSERT INTO grades(student_id,course_id,grade,updated_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE grade=VALUES(grade),updated_by=VALUES(updated_by)', [studentId, courseId, grade, req.user.id]); await log({ actor: req.user.id, event: 'GRADE_CREATED_OR_MODIFIED', target: 'GRADE', targetId: `student:${studentId};course:${courseId}`, result: 'SUCCESS', details: {}, req }); req.flash('success', 'Grade saved.'); res.redirect(`/dashboard`);
+    } catch (e) { next(e) }
+}
+module.exports = { mine, byId, save };

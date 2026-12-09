@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>University Records</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-primary">
+        <div class="container"><a class="navbar-brand" href="/dashboard">University Records</a></div>
+    </nav>
+    <main class="container py-4">
+        <% (successMessages||[]).forEach(m=>{ %><div class="alert alert-success">
+                <%= m %>
+            </div>
+            <% }) %>
+                <% (errorMessages||[]).forEach(m=>{ %><div class="alert alert-danger">
+                        <%= m %>
+                    </div>
+                    <% }) %>
+                        <h1 class="h3">
+                            <%= profile.display_name %>
+                        </h1>
+                        <p>
+                            <%= profile.username %> · Account: <%= profile.email %> · Contact: <%= profile.contact_email %> · <%= profile.account_status %>
+                        </p>
+                        <% if(isOwn){ %>
+                            <form method="post" action="/profile/contact"><input type="hidden" name="_csrf"
+                                    value="<%= csrfToken %>"><input class="form-control mb-2" type="email" name="email"
+                                    value="<%= profile.contact_email || '' %>" placeholder="New contact email" required><button class="btn btn-primary">Update
+                                    contact</button></form>
+                            <% } %>
+    </main>
+</body>
+
+</html>
