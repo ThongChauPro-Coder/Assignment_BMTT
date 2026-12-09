@@ -1,0 +1,30 @@
+ID,Scenario,Expected decision,Actual decision,Status,Evidence
+T01,correct login,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T02,wrong password generic,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T03,disabled login,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T04,old session after logout,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T05,password hashes,VERIFY,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T06,own grades,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T07,other record,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T08,student grade mutation,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T09,assigned roster,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T10,assigned grade saved and logged,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T11,unassigned grade unchanged,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T12,registrar enrolls,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T13,registrar cannot grade,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T14,auditor reads logs,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T15,auditor cannot edit student,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T16,admin assigns role logged,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T17,admin grade denied,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T18,SQL injection login,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T19,stored script encoded in dashboard,VERIFY,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T20,rejected action logged,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T21,invalid grade range,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T22,audit append only,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T23,missing CSRF,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T24,auditor policy read,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T25,admin self elevation denied,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T26,own contact persisted and dashboard refreshed,ALLOW,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T27,forbidden contact fields rejected,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T28,invalid contact email,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found
+T29,audit deletion blocked,REJECT,NOT EXECUTED,NOT RUN,integration-run.log: jest not found

@@ -1,0 +1,5 @@
+
+> university-records-secure@1.0.0 test
+> jest --runInBand
+
+sh: 1: jest: not found
