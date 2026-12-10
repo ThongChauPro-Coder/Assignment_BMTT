@@ -1,31 +1,41 @@
 const db = require('../config/db'); const { log } = require('../services/audit');
+const { canViewStudentRecord } = require('../services/access-policy');
 async function renderFor(req, res, studentId) {
     const [s] = await db.execute('SELECT st.id,st.student_number,st.department,u.display_name FROM students st JOIN users u ON u.id=st.user_id WHERE st.id=?', [studentId]);
     if (!s.length) return res.status(404).render('error', {
         title: 'Not found',
         message: 'Student record not found.'
     });
-    if (req.user.roles.includes('Student')) {
+    const isStudent = req.user.roles.includes('Student');
+    const isLecturer = req.user.roles.includes('Lecturer');
+    const isRegistrar = req.user.roles.includes('Registrar');
+    let isOwnRecord = false;
+    if (isStudent) {
         const [own] = await db.execute('SELECT id FROM students WHERE id=? AND user_id=?', [studentId, req.user.id]);
-        if (!own.length) {
+        isOwnRecord = own.length > 0;
+    }
+    let isAssignedRoster = false;
+    if (!isOwnRecord && !isRegistrar && isLecturer) {
+        const [scope] = await db.execute('SELECT 1 FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.student_id=? AND c.lecturer_user_id=? LIMIT 1', [studentId, req.user.id]);
+        isAssignedRoster = scope.length > 0;
+    }
+    if (!canViewStudentRecord(req.user.roles, { isOwnRecord, isAssignedRoster })) {
+        if (isStudent || isLecturer) {
             await log({
-                actor: req.user.id, event: 'REJECTED_OTHER_USER_RECORD_ACCESS', target: 'STUDENT', targetId: studentId, result: 'DENIED', details: { action: 'VIEW_GRADES' },
+                actor: req.user.id,
+                event: 'REJECTED_OTHER_USER_RECORD_ACCESS',
+                target: 'STUDENT',
+                targetId: studentId,
+                result: 'DENIED',
+                details: { action: 'VIEW_GRADES' },
                 req
             });
-            return res.status(403).render('error', { title: 'Access denied', message: 'You may access only your own records.' });
         }
-    }
-    else if (req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar')) {
-        const [scope] = await db.execute('SELECT 1 FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.student_id=? AND c.lecturer_user_id=? LIMIT 1', [studentId, req.user.id]);
-        if (!scope.length)
-            return res.status(403).render('error', {
-                title: 'Access denied', message: 'Student is outside your assigned course scope.'
-            });
-    }
-    else if (!req.user.roles.includes('Registrar'))
         return res.status(403).render('error', { title: 'Access denied', message: 'Your role cannot view grades.' });
-    const gradeSql = 'SELECT g.id,g.grade,c.id course_id,c.course_code,c.course_name,g.updated_at FROM grades g JOIN courses c ON c.id=g.course_id JOIN enrollments e ON e.student_id=g.student_id AND e.course_id=g.course_id WHERE g.student_id=?' + (req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') ? ' AND c.lecturer_user_id=?' : '') + ' ORDER BY c.course_code';
-    const gradeParams = req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') ? [studentId, req.user.id] : [studentId];
+    }
+    const lecturerScopeOnly = isLecturer && !isRegistrar && !isOwnRecord;
+    const gradeSql = 'SELECT g.id,g.grade,c.id course_id,c.course_code,c.course_name,g.updated_at FROM grades g JOIN courses c ON c.id=g.course_id JOIN enrollments e ON e.student_id=g.student_id AND e.course_id=g.course_id WHERE g.student_id=?' + (lecturerScopeOnly ? ' AND c.lecturer_user_id=?' : '') + ' ORDER BY c.course_code';
+    const gradeParams = lecturerScopeOnly ? [studentId, req.user.id] : [studentId];
     const [grades] = await db.execute(gradeSql, gradeParams);
     res.render('grades', { student: s[0], grades, canModify: req.user.roles.includes('Lecturer') });
 }

@@ -1,10 +1,11 @@
-student01: PASS bcrypt verification
-student02: PASS bcrypt verification
-disabled01: PASS bcrypt verification
-lecturer01: PASS bcrypt verification
-lecturer02: PASS bcrypt verification
-registrar01: PASS bcrypt verification
-auditor01: PASS bcrypt verification
-admin01: PASS bcrypt verification
-student03: PASS bcrypt verification
-candidate01: PASS bcrypt verification
+﻿student01: PASS fixture hash and test DB hash both verify
+student02: PASS fixture hash and test DB hash both verify
+disabled01: PASS fixture hash and test DB hash both verify
+lecturer01: PASS fixture hash and test DB hash both verify
+lecturer02: PASS fixture hash and test DB hash both verify
+registrar01: PASS fixture hash and test DB hash both verify
+auditor01: PASS fixture hash and test DB hash both verify
+admin01: PASS fixture hash and test DB hash both verify
+student03: PASS fixture hash and test DB hash both verify
+candidate01: PASS fixture hash and test DB hash both verify
+Verified 10 seeded accounts against university_records_test

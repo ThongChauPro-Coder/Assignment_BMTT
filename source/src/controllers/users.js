@@ -1,4 +1,5 @@
 const db = require('../config/db'); const bcrypt = require('bcrypt'); const env = require('../config/env'); const { log } = require('../services/audit');
+const { hasAuditorRoleConflict } = require('../services/access-policy');
 async function profile(req, res, next) {
     try {
         const id = Number(req.params.id || req.user.id);
@@ -85,24 +86,70 @@ async function status(req, res, next) {
     }
 }
 async function assign(req, res, next) {
+    let cx, inTransaction = false;
     try {
         const id = Number(req.params.id);
         if(id===Number(req.user.id)) return res.sendStatus(403);
-        const [r] = await db.execute('SELECT id FROM roles WHERE role_name=?', [req.body.roleName]);
-        if (!r.length) return res.status(400).render('error', { title: 'Invalid role', message: 'Unknown role.' });
-        await db.execute('INSERT IGNORE INTO user_roles(user_id,role_id,assigned_by) VALUES(?,?,?)', [id, r[0].id, req.user.id]);
-        await log({
-            actor: req.user.id,
-            event: 'ROLE_ASSIGNED',
-            target: 'USER',
-            targetId: id,
-            result: 'SUCCESS',
-            details: { roleName: req.body.roleName },
-            req
-        });
+        cx = await db.getConnection();
+        await cx.beginTransaction();
+        inTransaction = true;
+        const [target] = await cx.execute('SELECT id FROM users WHERE id=? FOR UPDATE', [id]);
+        if (!target.length) {
+            await cx.rollback();
+            inTransaction = false;
+            return res.status(404).render('error', { title: 'Not found', message: 'User not found.' });
+        }
+        const [current] = await cx.execute('SELECT r.role_name FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? FOR UPDATE', [id]);
+        const proposedRoles = [...current.map(row => row.role_name), req.body.roleName];
+        if (hasAuditorRoleConflict(proposedRoles)) {
+            await cx.rollback();
+            inTransaction = false;
+            await log({
+                actor: req.user.id,
+                event: 'ROLE_ASSIGNMENT_DENIED',
+                target: 'USER',
+                targetId: id,
+                result: 'DENIED',
+                details: { roleName: req.body.roleName, reason: 'AUDITOR_MUST_USE_SEPARATE_ACCOUNT' },
+                req
+            });
+            return res.status(409).render('error', {
+                title: 'Role conflict',
+                message: 'Security Auditor must use a separate account from other roles.'
+            });
+        }
+        const [r] = await cx.execute('SELECT id FROM roles WHERE role_name=?', [req.body.roleName]);
+        if (!r.length) {
+            await cx.rollback();
+            inTransaction = false;
+            return res.status(400).render('error', { title: 'Invalid role', message: 'Unknown role.' });
+        }
+        const [assigned] = await cx.execute('INSERT IGNORE INTO user_roles(user_id,role_id,assigned_by) VALUES(?,?,?)', [id, r[0].id, req.user.id]);
+        await cx.commit();
+        inTransaction = false;
+        if (assigned.affectedRows) {
+            await log({
+                actor: req.user.id,
+                event: 'ROLE_ASSIGNED',
+                target: 'USER',
+                targetId: id,
+                result: 'SUCCESS',
+                details: { roleName: req.body.roleName },
+                req
+            });
+        }
         res.redirect('/admin/users');
     } catch (e) {
+        if (inTransaction) {
+            try {
+                await cx.rollback();
+            } catch (rollbackError) {
+                return next(rollbackError);
+            }
+        }
         next(e)
+    } finally {
+        if (cx) cx.release();
     }
 }
 async function remove(req, res, next) {

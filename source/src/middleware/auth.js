@@ -1,4 +1,6 @@
 const db = require('../config/db');
+const { log } = require('../services/audit');
+const { hasAuditorRoleConflict } = require('../services/access-policy');
 async function requireAuth(req, res, next) {
     try {
         if (!req.session.userId)
@@ -10,6 +12,24 @@ async function requireAuth(req, res, next) {
             return res.status(401).render('error', { title: 'Session invalid', message: 'Please sign in again.' });
         }
         u.roles = u.roles ? u.roles.split(',') : [];
+        if (hasAuditorRoleConflict(u.roles)) {
+            await log({
+                actor: u.id,
+                event: 'ACCESS_DENIED',
+                target: 'USER',
+                targetId: u.id,
+                result: 'DENIED',
+                details: { reason: 'INCOMPATIBLE_ROLE_ASSIGNMENT' },
+                req
+            });
+            return req.session.destroy(e => {
+                if (e) return next(e);
+                res.status(403).render('error', {
+                    title: 'Access denied',
+                    message: 'Incompatible roles are assigned to this account. Contact an administrator.'
+                });
+            });
+        }
         req.user = u;
         next();
     } catch (e) {

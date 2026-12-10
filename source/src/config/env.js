@@ -1,11 +1,17 @@
 require('dotenv').config();
 const required = k => { if (!process.env[k]) throw new Error(`Missing environment variable ${k}`); return process.env[k] };
+const nodeEnv = process.env.NODE_ENV || 'development';
+const dbPassword = Object.prototype.hasOwnProperty.call(process.env, 'DB_PASSWORD')
+    ? process.env.DB_PASSWORD
+    : required('DB_PASSWORD');
+if (nodeEnv === 'production' && !dbPassword)
+    throw new Error('Missing environment variable DB_PASSWORD');
 module.exports = {
-    nodeEnv: process.env.NODE_ENV || 'development', port: Number(process.env.PORT || 3000),
+    nodeEnv, port: Number(process.env.PORT || 3000),
     db: {
         host: required('DB_HOST'), port: Number(process.env.DB_PORT || 3306),
         database: required('DB_NAME'), user: required('DB_USER'),
-        password: required('DB_PASSWORD'),
+        password: dbPassword,
         connectionLimit: Number(process.env.DB_CONNECTION_LIMIT || 10)
     },
     session: {
