@@ -11,7 +11,7 @@ router.use(auth);
 router.get('/', (q, s) => s.redirect(q.session.userId ? '/dashboard' : '/login'));
 router.use(require('./workspace'));
 router.get('/profile', requireAuth, allowRoles(['Student']), users.profile);
-router.post('/profile/contact', requireAuth, allowRoles(['Student']), body('email').isEmail().isLength({ max: 190 }), body().custom(v=>Object.keys(v).every(k=>['email','_csrf'].includes(k))), validate, users.updateContact);
+router.post('/profile/contact', requireAuth, allowRoles(['Student']), body('email').isString().bail().isEmail().isLength({max:190}), body().custom(v=>Object.keys(v).every(k=>['email','_csrf'].includes(k))), validate, users.updateContact);
 router.get('/grades/my', requireAuth, allowRoles(['Student']), grades.mine);
 router.get(
     '/grades/student/:studentId',
@@ -34,8 +34,8 @@ router.post(
     '/admin/users',
     requireAuth,
     allowRoles(['System Administrator']),
-    body('username').trim().isLength({ min: 3, max: 80 }).matches(/^[a-zA-Z0-9_.-]+$/),
-    body('email').isEmail(), body('displayName').trim().isLength({ min: 2, max: 150 }),
+    body('username').isString().bail().trim().isLength({ min: 3, max: 80 }).matches(/^[a-zA-Z0-9_.-]+$/),
+    body('email').isString().bail().isEmail().isLength({max:190}), body('displayName').isString().bail().trim().isLength({ min: 2, max: 150 }),
     body('password').isString().isLength({ min: 12 }).custom(v=>Buffer.byteLength(v,'utf8')<=72),
     body('roleName').isIn(['Student', 'Lecturer', 'Registrar', 'Security Auditor', 'System Administrator']),
     validate,

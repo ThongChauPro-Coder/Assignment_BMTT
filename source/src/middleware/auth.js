@@ -3,6 +3,9 @@ const { log } = require('../services/audit');
 const { hasAuditorRoleConflict } = require('../services/access-policy');
 async function requireAuth(req, res, next) {
     try {
+        if (req.session.userId && (!req.session.authenticatedAt || Date.now()-req.session.authenticatedAt > 8*60*60*1000)) {
+            return req.session.destroy(e=>e?next(e):res.redirect("/login"));
+        }
         if (!req.session.userId)
             return res.redirect('/login');
         const [rows] = await db.execute(`SELECT u.id,u.username,u.email,u.display_name,u.account_status,GROUP_CONCAT(r.role_name) roles FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id WHERE u.id=? GROUP BY u.id`, [req.session.userId]);

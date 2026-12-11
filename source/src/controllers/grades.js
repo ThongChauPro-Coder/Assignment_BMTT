@@ -1,3 +1,4 @@
+const { transaction } = require('../services/transaction');
 const db = require('../config/db'); const { log } = require('../services/audit');
 const { canViewStudentRecord } = require('../services/access-policy');
 async function renderFor(req, res, studentId) {
@@ -37,13 +38,13 @@ async function renderFor(req, res, studentId) {
     const gradeSql = 'SELECT g.id,g.grade,c.id course_id,c.course_code,c.course_name,g.updated_at FROM grades g JOIN courses c ON c.id=g.course_id JOIN enrollments e ON e.student_id=g.student_id AND e.course_id=g.course_id WHERE g.student_id=?' + (lecturerScopeOnly ? ' AND c.lecturer_user_id=?' : '') + ' ORDER BY c.course_code';
     const gradeParams = lecturerScopeOnly ? [studentId, req.user.id] : [studentId];
     const [grades] = await db.execute(gradeSql, gradeParams);
-    res.render('grades', { student: s[0], grades, canModify: req.user.roles.includes('Lecturer') });
+    res.render('grades', { student: s[0], grades, canModify: isLecturer && !isRegistrar && !isOwnRecord });
 }
 async function mine(req, res, next) {
     try {
         const [s] = await db.execute('SELECT id FROM students WHERE user_id=?', [req.user.id]);
         if (!s.length) return res.status(404).render('error', { title: 'Not found', message: 'Student profile not found.' });
-        return renderFor(req, res, s[0].id);
+        return await renderFor(req, res, s[0].id);
     } catch (e) {
         next(e)
     }
@@ -57,12 +58,13 @@ async function byId(req, res, next) {
 }
 async function save(req, res, next) {
     try {
+        const respond = await transaction(async cx => {
         const studentId = Number(req.body.studentId),
             courseId = Number(req.body.courseId),
             grade = Number(req.body.grade);
-        const [c] = await db.execute('SELECT id,lecturer_user_id FROM courses WHERE id=?', [courseId]);
-        const [en] = await db.execute('SELECT id FROM enrollments WHERE student_id=? AND course_id=?', [studentId, courseId]);
-        const ok = req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') && !req.user.roles.includes('Security Auditor') && !(await db.execute('SELECT 1 FROM students WHERE id=? AND user_id=?',[studentId,req.user.id]))[0].length && c.length && Number(c[0].lecturer_user_id) === Number(req.user.id) && en.length;
+        const [c] = await cx.execute('SELECT id,lecturer_user_id FROM courses WHERE id=? FOR UPDATE', [courseId]);
+        const [en] = await cx.execute('SELECT id FROM enrollments WHERE student_id=? AND course_id=? FOR UPDATE', [studentId, courseId]);
+        const ok = req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') && !req.user.roles.includes('Security Auditor') && !(await cx.execute('SELECT 1 FROM students WHERE id=? AND user_id=?',[studentId,req.user.id]))[0].length && c.length && Number(c[0].lecturer_user_id) === Number(req.user.id) && en.length;
         if (!ok) {
             await log({
                 actor: req.user.id, event: 'REJECTED_GRADE_MODIFICATION',
@@ -70,10 +72,12 @@ async function save(req, res, next) {
                 targetId: `student:${studentId};course:${courseId}`,
                 result: 'DENIED',
                 details: {}, req
-            });
-            return res.status(403).render('error', { title: 'Access denied', message: 'Grade modification is not permitted.' });
+            }, cx);
+            return () => res.status(403).render('error', { title: 'Access denied', message: 'Grade modification is not permitted.' });
         }
-        await db.execute('INSERT INTO grades(student_id,course_id,grade,updated_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE grade=VALUES(grade),updated_by=VALUES(updated_by)', [studentId, courseId, grade, req.user.id]); await log({ actor: req.user.id, event: 'GRADE_CREATED_OR_MODIFIED', target: 'GRADE', targetId: `student:${studentId};course:${courseId}`, result: 'SUCCESS', details: {}, req }); req.flash('success', 'Grade saved.'); res.redirect(`/dashboard`);
+        await cx.execute('INSERT INTO grades(student_id,course_id,grade,updated_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE grade=VALUES(grade),updated_by=VALUES(updated_by)', [studentId, courseId, grade, req.user.id]); await log({ actor: req.user.id, event: 'GRADE_CREATED_OR_MODIFIED', target: 'GRADE', targetId: `student:${studentId};course:${courseId}`, result: 'SUCCESS', details: {}, req }, cx); req.flash('success', 'Grade saved.'); return () => res.redirect(`/dashboard`);
+    });
+        return respond();
     } catch (e) { next(e) }
 }
 module.exports = { mine, byId, save };

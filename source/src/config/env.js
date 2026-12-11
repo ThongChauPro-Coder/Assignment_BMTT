@@ -6,6 +6,9 @@ const dbPassword = Object.prototype.hasOwnProperty.call(process.env, 'DB_PASSWOR
     : required('DB_PASSWORD');
 if (nodeEnv === 'production' && !dbPassword)
     throw new Error('Missing environment variable DB_PASSWORD');
+const integer = (key, fallback, min, max) => { const value = Number(process.env[key] || fallback); if (!Number.isSafeInteger(value) || value < min || value > max) throw Error(`Invalid ${key}`); return value; };
+if (nodeEnv !== 'test' && (!dbPassword || required('SESSION_SECRET').length < 32)) throw Error('Database password and session secret (32+ characters) required');
+if (nodeEnv !== 'test' && /^(root|admin)$/i.test(required('DB_USER'))) throw Error('Use a dedicated restricted database account');
 module.exports = {
     nodeEnv, port: Number(process.env.PORT || 3000),
     db: {
@@ -17,9 +20,9 @@ module.exports = {
     session: {
         secret: required('SESSION_SECRET'),
         name: process.env.SESSION_NAME || 'urs.sid',
-        maxAge: Number(process.env.SESSION_MAX_AGE_MS || 1800000)
+        maxAge: integer('SESSION_MAX_AGE_MS',1800000,60000,86400000)
     },
-    bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 12),
+    bcryptRounds: integer('BCRYPT_ROUNDS',12,10,15),
     rate: {
         windowMs: Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MS || 900000),
         max: Number(process.env.LOGIN_RATE_LIMIT_MAX || 10)

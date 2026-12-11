@@ -1,4 +1,4 @@
-const envPath = '../source/src/config/env';
+const envPath = '../src/config/env';
 const requiredKeys = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'SESSION_SECRET', 'NODE_ENV'];
 const originalEnv = Object.fromEntries(requiredKeys.map(key => [key, process.env[key]]));
 

@@ -1,4 +1,4 @@
-const { canViewStudentRecord, hasAuditorRoleConflict } = require('../source/src/services/access-policy');
+const { canViewStudentRecord, hasAuditorRoleConflict } = require('../src/services/access-policy');
 
 test('Security Auditor must be assigned to a separate account', () => {
     expect(hasAuditorRoleConflict(['Security Auditor'])).toBe(false);

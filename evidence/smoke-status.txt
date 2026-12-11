@@ -1,0 +1,2 @@
+4 direct Node policy smoke assertions PASS.
+10/10 demo bcrypt hashes verified using system libcrypt.
