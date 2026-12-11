@@ -28,3 +28,17 @@ test('rejects an empty DB password in production', () => {
     process.env.NODE_ENV = 'production';
     expect(() => require(envPath)).toThrow('Missing environment variable DB_PASSWORD');
 });
+
+test('rejects a short session secret in production', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.DB_PASSWORD = 'test-db-password';
+    process.env.SESSION_SECRET = 'x'.repeat(31);
+    expect(() => require(envPath)).toThrow('SESSION_SECRET must be at least 32 characters in production');
+});
+
+test('accepts a 32-character session secret in production', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.DB_PASSWORD = 'test-db-password';
+    process.env.SESSION_SECRET = 'x'.repeat(32);
+    expect(require(envPath).session.secret).toBe('x'.repeat(32));
+});

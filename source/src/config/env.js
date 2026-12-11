@@ -6,6 +6,9 @@ const dbPassword = Object.prototype.hasOwnProperty.call(process.env, 'DB_PASSWOR
     : required('DB_PASSWORD');
 if (nodeEnv === 'production' && !dbPassword)
     throw new Error('Missing environment variable DB_PASSWORD');
+const sessionSecret = required('SESSION_SECRET');
+if (nodeEnv === 'production' && sessionSecret.length < 32)
+    throw new Error('SESSION_SECRET must be at least 32 characters in production');
 module.exports = {
     nodeEnv, port: Number(process.env.PORT || 3000),
     db: {
@@ -15,7 +18,7 @@ module.exports = {
         connectionLimit: Number(process.env.DB_CONNECTION_LIMIT || 10)
     },
     session: {
-        secret: required('SESSION_SECRET'),
+        secret: sessionSecret,
         name: process.env.SESSION_NAME || 'urs.sid',
         maxAge: Number(process.env.SESSION_MAX_AGE_MS || 1800000)
     },

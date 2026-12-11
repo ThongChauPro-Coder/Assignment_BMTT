@@ -1,6 +1,6 @@
 
 Full validation against the disposable university_records_test database:
-- Jest: PASS, 3 suites and 38 tests (33 integration, 3 access-policy unit, 2 environment-config unit).
+- Jest: PASS, 3 suites and 40 tests (33 integration, 3 access-policy unit, 4 environment-config unit).
 - T01-T33: PASS; per-test results are in jest-results.json and test-status.csv.
 - Seeded demo bcrypt hashes: all 10 match the documented demo credential; see seed-hash-check.log.
 - The integration run used the local MariaDB service and the local default administrator account; least-privilege app-user permissions were not validated.
@@ -10,4 +10,7 @@ Issues found and fixed during testing:
 - Registrar dashboard rendering accessed a missing student profile; the form now handles that role's absent profile safely.
 - Test setup clears the specific enrollment and role-assignment state created by T12/T16 so the full suite can be rerun on the disposable database.
 
-Task 5 remains unimplemented. No production database was used.
+Task 5:
+- Added production validation requiring a session secret of at least 32 characters; boundary tests cover 31 and 32 characters.
+- Completed the security risk register in Task5_Security_Review.md.
+- No production database was used.
