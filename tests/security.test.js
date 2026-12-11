@@ -33,14 +33,14 @@ test('T18 SQL injection login', async () => expect((await login("' OR 1=1 --")).
 test('T19 stored script encoded in dashboard', async () => { const payload = '<script>alert(1)</script>'; expect((await post(actors.registrar01, '/registrar/students/' + s2, { studentNumber: 'S2026002', department: payload, email: 'student02@university.test' })).status).toBe(302); const r = await actors.registrar01.get('/dashboard'); expect(r.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;'); expect(r.text).not.toContain(payload); });
 test('T20 rejected action logged', async () => { const b = await event('REJECTED_GRADE_MODIFICATION'); await post(actors.student01, '/grades', { studentId: s1, courseId: c1, grade: 99 }); expect(await event('REJECTED_GRADE_MODIFICATION')).toBeGreaterThan(b); });
 test('T21 invalid grade range', async () => expect((await post(actors.lecturer01, '/grades', { studentId: s1, courseId: c1, grade: 101 })).status).toBe(400));
-test('T22 audit append only', async () => { await expect(db.execute('UPDATE audit_logs SET result=? WHERE id=(SELECT id FROM (SELECT MIN(id) id FROM audit_logs) x)', ['FAILURE'])).rejects.toMatchObject({code: expect.stringMatching(/^(ER_TABLEACCESS_DENIED_ERROR|ER_SIGNAL_EXCEPTION)$/)}); });
+test('T22 audit append only', async () => { await expect(db.execute('UPDATE audit_logs SET result=? WHERE id=(SELECT id FROM (SELECT MIN(id) id FROM audit_logs) x)', ['FAILURE'])).rejects.toMatchObject({ code: expect.stringMatching(/^(ER_TABLEACCESS_DENIED_ERROR|ER_SIGNAL_EXCEPTION)$/) }); });
 test('T23 missing CSRF', async () => expect((await actors.student01.post('/profile/contact').send({ email: 'x@example.com' })).status).toBe(403));
 test('T24 auditor policy read', async () => expect((await actors.auditor01.get('/auditor/policy')).status).toBe(200));
 test('T25 admin self elevation denied', async () => { const id = (await rows('SELECT id FROM users WHERE username=?', ['admin01']))[0].id; expect((await post(actors.admin01, '/admin/users/' + id + '/roles', { roleName: 'Lecturer' })).status).toBe(403); });
 test('T26 own contact persisted and dashboard refreshed', async () => { const email = 'new-contact@example.test'; const r = await post(actors.student01, '/profile/contact', { email }); expect(r.headers.location).toBe('/dashboard'); expect((await rows('SELECT contact_email FROM students WHERE id=?', [s1]))[0].contact_email).toBe(email); expect((await actors.student01.get('/dashboard')).text).toContain(email); });
 test('T27 forbidden contact fields rejected', async () => { expect((await post(actors.student01, '/profile/contact', { email: 'x@example.test', student_number: 'FAKE' })).status).toBe(400); expect((await rows('SELECT student_number FROM students WHERE id=?', [s1]))[0].student_number).toBe('S2026001'); });
 test('T28 invalid contact email', async () => expect((await post(actors.student01, '/profile/contact', { email: 'invalid' })).status).toBe(400));
-test('T29 audit deletion blocked', async () => { await expect(db.execute('DELETE FROM audit_logs WHERE id=?', [1])).rejects.toMatchObject({code: expect.stringMatching(/^(ER_TABLEACCESS_DENIED_ERROR|ER_SIGNAL_EXCEPTION)$/)}); });
+test('T29 audit deletion blocked', async () => { await expect(db.execute('DELETE FROM audit_logs WHERE id=?', [1])).rejects.toMatchObject({ code: expect.stringMatching(/^(ER_TABLEACCESS_DENIED_ERROR|ER_SIGNAL_EXCEPTION)$/) }); });
 test('T30 auditor can inspect actual role assignments', async () => { const r = await actors.auditor01.get('/auditor/roles'); expect(r.status).toBe(200); expect(r.body).toEqual(expect.arrayContaining([expect.objectContaining({ username: 'student01', roles: 'Student' })])); });
 test('T31 auditor role cannot be combined with a lecturer account', async () => { const target = (await rows('SELECT id FROM users WHERE username=?', ['lecturer01']))[0].id; const before = await event('ROLE_ASSIGNMENT_DENIED'); expect((await post(actors.admin01, `/admin/users/${target}/roles`, { roleName: 'Security Auditor' })).status).toBe(409); expect((await rows('SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.role_name=?', [target, 'Security Auditor'])).length).toBe(0); expect(await event('ROLE_ASSIGNMENT_DENIED')).toBeGreaterThan(before); });
 test('T32 Student+Lecturer keeps ownership limits without an assigned course', async () => { expect((await actors.student02.get('/grades/student/' + s2)).status).toBe(200); expect((await actors.student02.get('/grades/student/' + s1)).status).toBe(403); });
@@ -52,10 +52,10 @@ test('T34 restricted database identity', async () => {
     expect(identity.account).toMatch(/^urs_test_app@/);
 });
 test('T35 database denies schema creation', async () => {
-    await expect(db.execute('CREATE TABLE privilege_probe(id INT)')).rejects.toMatchObject({code:'ER_TABLEACCESS_DENIED_ERROR'});
+    await expect(db.execute('CREATE TABLE privilege_probe(id INT)')).rejects.toMatchObject({ code: 'ER_TABLEACCESS_DENIED_ERROR' });
 });
 test('T36 invalid grade request audited', async () => {
     const before = await event('REJECTED_GRADE_MODIFICATION');
-    expect((await post(actors.lecturer01,'/grades',{studentId:s1,courseId:c1,grade:101})).status).toBe(400);
+    expect((await post(actors.lecturer01, '/grades', { studentId: s1, courseId: c1, grade: 101 })).status).toBe(400);
     expect(await event('REJECTED_GRADE_MODIFICATION')).toBeGreaterThan(before);
 });
