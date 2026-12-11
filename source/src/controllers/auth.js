@@ -13,13 +13,13 @@ async function login(req, res, next) {
         const [rows] = await db.execute('SELECT id,username,password_hash,account_status FROM users WHERE username=? LIMIT 1', [username]);
         const u = rows[0]; const match = await bcrypt.compare(password, u ? u.password_hash : DUMMY_HASH);
         if (!u || !match || u.account_status !== 'active') {
-            await log({ actor: u?.id || null, event: 'LOGIN_FAILED', target: 'USER', targetId: u?.id || username, result: 'FAILURE', details: { reason: 'Invalid credentials or inactive account' }, req });
+            await log({ actor: u?.id || null, event: 'LOGIN_FAILED', target: 'USER', targetId: u?.id || null, result: 'FAILURE', details: { reason: 'Invalid credentials or inactive account' }, req });
             req.flash('error', 'Invalid username or password.');
             return res.redirect('/login');
         }
         await new Promise((ok, no) => req.session.regenerate(e => e ? no(e) : ok()));
         req.session.userId = u.id;
-        await new Promise((ok, no) => req.session.save(e => e ? no(e) : ok()));
+        req.session.authenticatedAt = Date.now();
         await log({
             actor: u.id, event: 'LOGIN_SUCCESS',
             target: 'USER',
@@ -27,27 +27,17 @@ async function login(req, res, next) {
             result: 'SUCCESS',
             details: { username: u.username }, req
         });
+        await new Promise((ok, no) => req.session.save(e => e ? no(e) : ok()));
         res.redirect('/dashboard');
     } catch (e) { next(e) }
 }
 async function logout(req, res, next) {
     try {
-        await log({
-            actor: req.user.id,
-            event: 'LOGOUT',
-            target: 'SESSION',
-            result: 'SUCCESS',
-            details: {},
-            req
-        });
-        req.session.destroy(e => {
-            if (e) return next(e);
-            res.clearCookie(env.session.name,
-                { httpOnly: true, secure: env.nodeEnv === 'production', sameSite: 'lax' });
-            res.redirect('/login');
-        });
-    } catch (e) {
-        next(e)
-    }
+        const actor = req.user.id;
+        await new Promise((ok,no)=>req.session.destroy(e=>e?no(e):ok()));
+        res.clearCookie(env.session.name,{httpOnly:true,secure:env.nodeEnv==='production',sameSite:'lax'});
+        await log({actor,event:'LOGOUT',target:'SESSION',result:'SUCCESS',req});
+        res.redirect('/login');
+    } catch(e) { next(e); }
 }
 module.exports = { show, login, logout };

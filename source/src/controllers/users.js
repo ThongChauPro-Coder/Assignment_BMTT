@@ -1,3 +1,4 @@
+const { transaction } = require('../services/transaction');
 const db = require('../config/db'); const bcrypt = require('bcrypt'); const env = require('../config/env'); const { log } = require('../services/audit');
 const { hasAuditorRoleConflict } = require('../services/access-policy');
 async function profile(req, res, next) {
@@ -20,10 +21,13 @@ async function profile(req, res, next) {
 }
 async function updateContact(req, res, next) {
     try {
-        const [result] = await db.execute('UPDATE students SET contact_email=? WHERE user_id=?', [req.body.email, req.user.id]);
-        if (!result.affectedRows) return res.status(404).render('error', {title:'Not found',message:'Student profile not found.'});
-        await log({actor:req.user.id,event:'CONTACT_UPDATED',target:'STUDENT',targetId:req.user.id,result:'SUCCESS',req});
-        req.flash('success', 'Contact email updated.'); return res.redirect('/dashboard');
+        const respond = await transaction(async cx => {
+        const [result] = await cx.execute('UPDATE students SET contact_email=? WHERE user_id=?', [req.body.email, req.user.id]);
+        if (!result.affectedRows) return () => res.status(404).render('error', {title:'Not found',message:'Student profile not found.'});
+        await log({actor:req.user.id,event:'CONTACT_UPDATED',target:'STUDENT',targetId:req.user.id,result:'SUCCESS',req}, cx);
+        req.flash('success', 'Contact email updated.'); return () => res.redirect('/dashboard');
+    });
+        return respond();
     } catch (e) { next(e) }
 }
 async function list(req, res, next) {
@@ -32,8 +36,9 @@ async function list(req, res, next) {
     } catch (e) { next(e) }
 }
 async function create(req, res, next) {
-    const cx = await db.getConnection();
+    let cx;
     try {
+        cx = await db.getConnection();
         await cx.beginTransaction();
         const hash = await bcrypt.hash(req.body.password, env.bcryptRounds);
         const [u] = await cx.execute('INSERT INTO users(username,email,password_hash,display_name) VALUES(?,?,?,?)', [req.body.username, req.body.email, hash, req.body.displayName]);
@@ -41,7 +46,6 @@ async function create(req, res, next) {
         if (!r.length) throw new Error('Unknown role');
         await cx.execute('INSERT INTO user_roles(user_id,role_id,assigned_by) VALUES(?,?,?)', [u.insertId, r[0].id, req.user.id]);
 
-        await cx.commit();
         await log({
             actor: req.user.id,
             event: 'USER_CREATED',
@@ -52,26 +56,29 @@ async function create(req, res, next) {
                 username: req.body.username,
                 roleName: req.body.roleName
             }, req
-        });
+        }, cx);
+        await log({actor:req.user.id,event:'ROLE_ASSIGNED',target:'USER',targetId:u.insertId,result:'SUCCESS',details:{roleName:req.body.roleName},req},cx);
+        await cx.commit();
         req.flash('success', 'User created.'); res.redirect('/admin/users');
     } catch (e) {
-        await cx.rollback();
+        if (cx) await cx.rollback();
         if (e.code === 'ER_DUP_ENTRY')
             return res.status(409).render('error', { title: 'Conflict', message: 'Username or email already exists.' });
         next(e);
     }
     finally {
-        cx.release()
+        if (cx) cx.release()
     }
 }
 async function status(req, res, next) {
     try {
+        const respond = await transaction(async cx => {
         const id = Number(req.params.id),
             status = req.body.status;
         if (id === Number(req.user.id) && status === 'disabled')
-            return res.status(400).render('error', { title: 'Invalid operation', message: 'You cannot disable your own account.' });
-        const [r] = await db.execute('UPDATE users SET account_status=? WHERE id=?', [status, id]);
-        if (!r.affectedRows) return res.status(404).render('error', { title: 'Not found', message: 'User not found.' });
+            return () => res.status(400).render('error', { title: 'Invalid operation', message: 'You cannot disable your own account.' });
+        const [r] = await cx.execute('UPDATE users SET account_status=? WHERE id=?', [status, id]);
+        if (!r.affectedRows) return () => res.status(404).render('error', { title: 'Not found', message: 'User not found.' });
         await log({
             actor: req.user.id,
             event: status === 'disabled' ? 'USER_DISABLED' : 'USER_ENABLED',
@@ -79,8 +86,10 @@ async function status(req, res, next) {
             targetId: id,
             result: 'SUCCESS',
             details: { status }, req
-        });
-        res.redirect('/admin/users');
+        }, cx);
+        return () => res.redirect('/admin/users');
+    });
+        return respond();
     } catch (e) {
         next(e)
     }
@@ -125,8 +134,6 @@ async function assign(req, res, next) {
             return res.status(400).render('error', { title: 'Invalid role', message: 'Unknown role.' });
         }
         const [assigned] = await cx.execute('INSERT IGNORE INTO user_roles(user_id,role_id,assigned_by) VALUES(?,?,?)', [id, r[0].id, req.user.id]);
-        await cx.commit();
-        inTransaction = false;
         if (assigned.affectedRows) {
             await log({
                 actor: req.user.id,
@@ -136,8 +143,10 @@ async function assign(req, res, next) {
                 result: 'SUCCESS',
                 details: { roleName: req.body.roleName },
                 req
-            });
+            }, cx);
         }
+        await cx.commit();
+        inTransaction = false;
         res.redirect('/admin/users');
     } catch (e) {
         if (inTransaction) {
@@ -154,10 +163,11 @@ async function assign(req, res, next) {
 }
 async function remove(req, res, next) {
     try {
+        const respond = await transaction(async cx => {
         const id = Number(req.params.id);
-        if(id===Number(req.user.id)) return res.sendStatus(403);
-        await db.execute('DELETE ur FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.role_name=?', [id, req.body.roleName]);
-        await log({
+        if(id===Number(req.user.id)) return () => res.sendStatus(403);
+        const [removed] = await cx.execute('DELETE ur FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.role_name=?', [id, req.body.roleName]);
+        if (removed.affectedRows) await log({
             actor: req.user.id,
             event: 'ROLE_REMOVED',
             target: 'USER',
@@ -165,8 +175,10 @@ async function remove(req, res, next) {
             result: 'SUCCESS',
             details: { roleName: req.body.roleName },
             req
-        });
-        res.redirect('/admin/users');
+        }, cx);
+        return () => res.redirect('/admin/users');
+    });
+        return respond();
     } catch (e) { next(e) }
 }
 module.exports = { profile, updateContact, list, create, status, assign, remove };

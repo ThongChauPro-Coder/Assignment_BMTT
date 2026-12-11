@@ -17,8 +17,8 @@ async function log({
     targetId = null,
     result,
     details = {},
-    req = null }) {
-    await db.execute('INSERT INTO audit_logs(actor_user_id,event_type,target_type,target_id,result,details,source_ip,user_agent) VALUES(?,?,?,?,?,?,?,?)',
+    req = null }, connection = db) {
+    await connection.execute('INSERT INTO audit_logs(actor_user_id,event_type,target_type,target_id,result,details,source_ip,user_agent) VALUES(?,?,?,?,?,?,?,?)',
         [actor, event, target, targetId, result, JSON.stringify(clean(details)), req?.ip || null, req?.get('user-agent')?.slice(0, 255) || null]);
 }
 module.exports = { log };
