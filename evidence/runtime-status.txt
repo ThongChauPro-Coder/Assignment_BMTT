@@ -1,1 +1,0 @@
-Integration and Jest unit tests NOT RUN: MySQL server unavailable and npm offline cache incomplete. No PASS claimed.

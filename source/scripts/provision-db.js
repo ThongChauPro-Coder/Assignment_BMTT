@@ -15,11 +15,11 @@ const grants = { users: 'SELECT, INSERT, UPDATE', roles: 'SELECT', user_roles: '
         if (test && process.argv.includes('--reset')) await cx.query('DROP DATABASE IF EXISTS university_records_test');
         const [existing] = await cx.execute('SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?', [name]);
         if (existing.length) throw Error('Database already exists; back up and use a fresh database. Only --test --reset permits automatic reset.');
-        const read = f => fs.readFileSync(path.join(__dirname, '../database', f), 'utf8').replace(/\buniversity_records\b/g, name).replace(/^DELIMITER .*$/gm, '').replace(/END\/\//g, 'END;');
-       
+        const read = f => fs.readFileSync(path.join(__dirname, '../../database', f), 'utf8').replace(/\buniversity_records\b/g, name).replace(/^DELIMITER .*$/gm, '').replace(/END\/\//g, 'END;');
+
         await cx.query(read('schema.sql'));
         if (test || process.argv.includes('--demo')) await cx.query(read('seed-data.sql'));
-       
+
         const [accounts] = await cx.execute('SELECT User FROM mysql.user WHERE User=? AND Host=?', [user, 'localhost']);
         if (accounts.length && test && process.argv.includes('--reset')) await cx.query('DROP USER ?@?', [user, 'localhost']);
         await cx.query('CREATE USER ?@? IDENTIFIED BY ?', [user, 'localhost', password]);

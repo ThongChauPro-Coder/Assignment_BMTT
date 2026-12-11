@@ -58,26 +58,47 @@ async function byId(req, res, next) {
 }
 async function save(req, res, next) {
     try {
-        const respond = await transaction(async cx => {
-        const studentId = Number(req.body.studentId),
-            courseId = Number(req.body.courseId),
-            grade = Number(req.body.grade);
-        const [c] = await cx.execute('SELECT id,lecturer_user_id FROM courses WHERE id=? FOR UPDATE', [courseId]);
-        const [en] = await cx.execute('SELECT id FROM enrollments WHERE student_id=? AND course_id=? FOR UPDATE', [studentId, courseId]);
-        const ok = req.user.roles.includes('Lecturer') && !req.user.roles.includes('Registrar') && !req.user.roles.includes('Security Auditor') && !(await cx.execute('SELECT 1 FROM students WHERE id=? AND user_id=?',[studentId,req.user.id]))[0].length && c.length && Number(c[0].lecturer_user_id) === Number(req.user.id) && en.length;
-        if (!ok) {
+        const { studentId, courseId, grade } = Object.fromEntries(
+            ['studentId', 'courseId', 'grade'].map(key => [key, Number(req.body[key])])
+        );
+        const targetId = `student:${studentId};course:${courseId}`;
+        const roles = req.user.roles;
+        const eligible = roles.includes('Lecturer') &&
+            !roles.includes('Registrar') && !roles.includes('Security Auditor');
+        const saved = await transaction(async cx => {
+            let allowed = false;
+            if (eligible) {
+                const [courses] = await cx.execute(
+                    'SELECT id,lecturer_user_id FROM courses WHERE id=? FOR SHARE', [courseId]);
+                if (courses.length && Number(courses[0].lecturer_user_id) === Number(req.user.id)) {
+                    const [enrollments] = await cx.execute(
+                        'SELECT id FROM enrollments WHERE student_id=? AND course_id=? FOR UPDATE',
+                        [studentId, courseId]);
+                    const [own] = await cx.execute(
+                        'SELECT 1 FROM students WHERE id=? AND user_id=? FOR SHARE', [studentId, req.user.id]);
+                    allowed = enrollments.length > 0 && own.length === 0;
+                }
+            }
+            if (!allowed) {
+                await log({
+                    actor: req.user.id, event: 'REJECTED_GRADE_MODIFICATION',
+                    target: 'GRADE', targetId, result: 'DENIED', details: {}, req
+                }, cx);
+                return false;
+            }
+            await cx.execute('INSERT INTO grades(student_id,course_id,grade,updated_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE grade=VALUES(grade),updated_by=VALUES(updated_by)',
+                [studentId, courseId, grade, req.user.id]);
             await log({
-                actor: req.user.id, event: 'REJECTED_GRADE_MODIFICATION',
-                target: 'GRADE',
-                targetId: `student:${studentId};course:${courseId}`,
-                result: 'DENIED',
-                details: {}, req
+                actor: req.user.id, event: 'GRADE_CREATED_OR_MODIFIED',
+                target: 'GRADE', targetId, result: 'SUCCESS', details: {}, req
             }, cx);
-            return () => res.status(403).render('error', { title: 'Access denied', message: 'Grade modification is not permitted.' });
-        }
-        await cx.execute('INSERT INTO grades(student_id,course_id,grade,updated_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE grade=VALUES(grade),updated_by=VALUES(updated_by)', [studentId, courseId, grade, req.user.id]); await log({ actor: req.user.id, event: 'GRADE_CREATED_OR_MODIFIED', target: 'GRADE', targetId: `student:${studentId};course:${courseId}`, result: 'SUCCESS', details: {}, req }, cx); req.flash('success', 'Grade saved.'); return () => res.redirect(`/dashboard`);
-    });
-        return respond();
-    } catch (e) { next(e) }
+            return true;
+        });
+        if (!saved) return res.status(403).render('error', {
+            title: 'Access denied', message: 'Grade modification is not permitted.'
+        });
+        req.flash('success', 'Grade saved.');
+        return res.redirect('/dashboard');
+    } catch (e) { return next(e); }
 }
 module.exports = { mine, byId, save };

@@ -7,8 +7,23 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "jest --runInBand",
-    "test:unit": "jest --runInBand tests/access-policy.test.js tests/env-config.test.js",
+    "test:unit": "jest --runInBand access-policy.test.js env-config.test.js",
+    "test:integration": "jest --runInBand security.test.js",
+    "test:list": "jest --listTests --runInBand",
     "db:setup": "node scripts/provision-db.js"
+  },
+  "jest": {
+    "rootDir": "..",
+    "roots": [
+      "<rootDir>/tests"
+    ],
+    "testMatch": [
+      "**/*.test.js"
+    ],
+    "testEnvironment": "node",
+    "modulePaths": [
+      "<rootDir>/source/node_modules"
+    ]
   },
   "engines": {
     "node": ">=20"
