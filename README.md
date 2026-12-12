@@ -2,6 +2,8 @@
 
 **Môn học:** Information Security | **Năm học:** 2026–2027
 
+Git link: https://github.com/ThongChauPro-Coder/N05_G12_523H0098_524H0164.git
+
 ## 1. Giới thiệu
 
 University Records System là ứng dụng web quản lý hồ sơ sinh viên, đăng ký học phần, điểm số và tài khoản người dùng. Dự án tập trung vào bảo mật dữ liệu học vụ thông qua xác thực, kiểm soát truy cập theo vai trò (RBAC), giới hạn phạm vi truy cập đối tượng và ghi nhật ký kiểm toán.

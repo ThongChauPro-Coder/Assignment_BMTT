@@ -1,6 +1,8 @@
 # University Records System
 
-**Môn học:** Information Security | **Năm học:** 2026–2027
+**Môn học:** Information Security | **Năm học:** 2026–2027 
+
+Git link: https://github.com/ThongChauPro-Coder/N05_G12_523H0098_524H0164.git
 
 ## 1. Giới thiệu
 
