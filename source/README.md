@@ -44,7 +44,7 @@ Assignment_BMTT/
 │   ├── access-policy.test.js
 │   ├── env-config.test.js
 │   └── security.test.js
-├── evidence/                  # Minh chứng kiểm thử
+├── evidence/                  # Minh chứng kiểm thử và minh chứng hoàn thành từng task riêng lẻ
 ├── contribution/              # Đóng góp thành viên
 └── backend/                   # Thư mục bổ sung, không dùng để chạy bản source chính
 ```
