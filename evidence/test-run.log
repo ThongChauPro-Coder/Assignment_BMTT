@@ -1,0 +1,136 @@
+
+> university-records-secure@1.0.0 test
+> jest --runInBand --verbose --json --outputFile=../evidence/jest-results.json
+
+(node:20664) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  console.error
+    [TEST ERROR] {
+      method: 'POST',
+      path: '/profile/contact',
+      name: 'ForbiddenError',
+      code: 'EBADCSRFTOKEN',
+      message: 'invalid csrf token',
+      sqlState: undefined,
+      stack: 'ForbiddenError: invalid csrf token\n' +
+        '    at csrf (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\csurf\\index.js:112:19)\n' +
+        '    at Layer.handle [as handle_request] (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+        '    at trim_prefix (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+        '    at C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+        '    at router.process_params (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+        '    at next (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+        '    at C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\connect-flash\\lib\\flash.js:21:5\n' +
+        '    at Layer.handle [as handle_request] (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+        '    at trim_prefix (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+        '    at C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+        '    at router.process_params (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+        '    at next (C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+        '    at C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express-session\\index.js:521:7\n' +
+        '    at C:\\Users\\ASUS\\Web-Clone\\Assignment_BMTT\\source\\node_modules\\express-mysql-session\\index.js:435:38\n' +
+        '    at processTicksAndRejections (node:internal/process/task_queues:103:5)'
+    }
+
+    [0m [90m  5 |[39m
+     [90m  6 |[39m     [36mif[39m (process[33m.[39menv[33m.[39m[33mNODE_ENV[39m [33m===[39m [32m'test'[39m) {
+    [31m[1m>[22m[39m[90m  7 |[39m         console[33m.[39merror([32m'[TEST ERROR]'[39m[33m,[39m {
+     [90m    |[39m                 [31m[1m^[22m[39m
+     [90m  8 |[39m             method[33m:[39m req[33m.[39mmethod[33m,[39m
+     [90m  9 |[39m             path[33m:[39m req[33m.[39mpath[33m,[39m
+     [90m 10 |[39m             name[33m:[39m err[33m.[39mname[33m,[39m[0m
+
+      at error (source/src/middleware/errors.js:7:17)
+      at Layer.handle_error (source/node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (source/node_modules/express/lib/router/index.js:326:13)
+      at source/node_modules/express/lib/router/index.js:286:9
+      at router.process_params (source/node_modules/express/lib/router/index.js:346:12)
+      at next (source/node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (source/node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (source/node_modules/express/lib/router/index.js:326:13)
+      at source/node_modules/express/lib/router/index.js:286:9
+      at router.process_params (source/node_modules/express/lib/router/index.js:346:12)
+      at next (source/node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (source/node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (source/node_modules/express/lib/router/index.js:326:13)
+      at source/node_modules/express/lib/router/index.js:286:9
+      at router.process_params (source/node_modules/express/lib/router/index.js:346:12)
+      at next (source/node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (source/node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (source/node_modules/express/lib/router/index.js:326:13)
+      at source/node_modules/express/lib/router/index.js:286:9
+      at router.process_params (source/node_modules/express/lib/router/index.js:346:12)
+      at next (source/node_modules/express/lib/router/index.js:280:10)
+      at csrf (source/node_modules/csurf/index.js:112:14)
+      at Layer.handle [as handle_request] (source/node_modules/express/lib/router/layer.js:95:5)
+      at trim_prefix (source/node_modules/express/lib/router/index.js:328:13)
+      at source/node_modules/express/lib/router/index.js:286:9
+      at router.process_params (source/node_modules/express/lib/router/index.js:346:12)
+      at next (source/node_modules/express/lib/router/index.js:280:10)
+      at source/node_modules/connect-flash/lib/flash.js:21:5
+      at Layer.handle [as handle_request] (source/node_modules/express/lib/router/layer.js:95:5)
+      at trim_prefix (source/node_modules/express/lib/router/index.js:328:13)
+      at source/node_modules/express/lib/router/index.js:286:9
+      at router.process_params (source/node_modules/express/lib/router/index.js:346:12)
+      at next (source/node_modules/express/lib/router/index.js:280:10)
+      at source/node_modules/express-session/index.js:521:7
+      at source/node_modules/express-mysql-session/index.js:435:38
+
+PASS ../tests/security.test.js (11.923 s)
+  √ T01 correct login (433 ms)
+  √ T02 wrong password generic (454 ms)
+  √ T03 disabled login (417 ms)
+  √ T04 old session after logout (638 ms)
+  √ T05 password hashes (498 ms)
+  √ T06 own grades (31 ms)
+  √ T07 other record (23 ms)
+  √ T08 student grade mutation (40 ms)
+  √ T09 assigned roster (19 ms)
+  √ T10 assigned grade saved and logged (55 ms)
+  √ T11 unassigned grade unchanged (31 ms)
+  √ T12 registrar enrolls (38 ms)
+  √ T13 registrar cannot grade (27 ms)
+  √ T14 auditor reads logs (19 ms)
+  √ T15 auditor cannot edit student (48 ms)
+  √ T16 admin assigns role logged (48 ms)
+  √ T17 admin grade denied (12 ms)
+  √ T18 SQL injection login (504 ms)
+  √ T19 stored script encoded in dashboard (54 ms)
+  √ T20 rejected action logged (26 ms)
+  √ T21 invalid grade range (22 ms)
+  √ T22 audit append only (9 ms)
+  √ T23 missing CSRF (43 ms)
+  √ T24 auditor policy read (6 ms)
+  √ T25 admin self elevation denied (15 ms)
+  √ T26 own contact persisted and dashboard refreshed (39 ms)
+  √ T27 forbidden contact fields rejected (30 ms)
+  √ T28 invalid contact email (26 ms)
+  √ T29 audit deletion blocked (2 ms)
+  √ T30 auditor can inspect actual role assignments (13 ms)
+  √ T31 auditor role cannot be combined with a lecturer account (34 ms)
+  √ T32 Student+Lecturer keeps ownership limits without an assigned course (464 ms)
+  √ T33 legacy auditor role conflict is denied and session is invalidated (426 ms)
+  √ T34 restricted database identity (1 ms)
+  √ T35 database denies schema creation (6 ms)
+  √ T36 invalid grade request audited (223 ms)
+
+PASS ../tests/env-config.test.js
+  √ allows an explicitly empty DB password in test environment (5 ms)
+  √ rejects an empty DB password in production (27 ms)
+  √ rejects a short session secret in production (4 ms)
+  √ accepts a 32-character session secret in production (3 ms)
+  √ rejects root database account in production (4 ms)
+  √ rejects admin database account in production (7 ms)
+  √ accepts a dedicated database account in production (3 ms)
+  √ rejects root database account in development (4 ms)
+  √ accepts a valid development configuration (6 ms)
+
+PASS ../tests/access-policy.test.js
+  √ Security Auditor must be assigned to a separate account (2 ms)
+  √ non-auditor role combinations are evaluated by their individual grants (1 ms)
+  √ Student and Lecturer grants combine only when each record scope is satisfied
+
+Test Suites: 3 passed, 3 total
+Tests:       48 passed, 48 total
+Snapshots:   0 total
+Time:        12.898 s
+Ran all test suites.
+Test results written to: ..\evidence\jest-results.json

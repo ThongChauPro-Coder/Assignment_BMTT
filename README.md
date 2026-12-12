@@ -46,10 +46,10 @@ Assignment_BMTT/
 │   └── security.test.js
 ├── evidence/                  # Minh chứng kiểm thử và minh chứng hoàn thành từng task riêng lẻ
 ├── contribution/              # Đóng góp thành viên
-└── backend/                   # Thư mục bổ sung, không dùng để chạy bản source chính
+└── report.pdf                 # Báo cáo tổng hợp
 ```
 
-**Lưu ý:** Mọi lệnh npm bên dưới được thực hiện trong `source/`, không phải `backend/` hay `source/src/`. Hai thư mục `database/` và `tests/` nằm cùng cấp với `source/`.
+**Lưu ý:** Mọi lệnh npm bên dưới được thực hiện trong `source/`, không phải `source/src/`. Hai thư mục `database/` và `tests/` nằm cùng cấp với `source/`.
 
 ## 3. Yêu cầu môi trường
 
@@ -179,15 +179,52 @@ Chỉ tiếp tục nếu provisioning thành công:
 npm run test:integration -- --verbose
 ```
 
-Hoặc chạy toàn bộ unit và integration tests, đồng thời xuất minh chứng JSON:
+Hoặc chạy toàn bộ unit và integration tests, đồng thời xuất minh chứng JSON và log (PowerShell):
 
 ```powershell
-npm test -- --verbose --json --outputFile=../evidence/jest-results.json
+New-Item -ItemType Directory -Force ../evidence | Out-Null
+Remove-Item ../evidence/jest-results.json -ErrorAction SilentlyContinue
+npm test -- --verbose --json --outputFile=../evidence/jest-results.json 2>&1 | Tee-Object -FilePath ../evidence/test-run.log
+$testExit = $LASTEXITCODE
+Write-Host "Jest exit code: $testExit"
 ```
+
+Nếu sử dụng Windows CMD, thiết lập các biến test tương đương (thay mật khẩu mẫu, giữ nguyên các biến khác trong `.env`):
+
+```cmd
+set "NODE_ENV=test"
+set "DB_HOST=127.0.0.1"
+set "DB_PORT=3306"
+set "DB_NAME=university_records_test"
+set "DB_USER=urs_test_app"
+set "DB_PASSWORD=YOUR_UNIQUE_TEST_DB_PASSWORD"
+set "ALLOW_TEST_MUTATIONS=yes"
+```
+
+Sau khi provisioning test thành công, xuất minh chứng trong CMD:
+
+```cmd
+if not exist ..\evidence mkdir ..\evidence
+if exist ..\evidence\jest-results.json del ..\evidence\jest-results.json
+npm test -- --verbose --json --outputFile=../evidence/jest-results.json > ..\evidence\test-run.log 2>&1
+set "TEST_EXIT=%ERRORLEVEL%"
+type ..\evidence\test-run.log
+echo Jest exit code: %TEST_EXIT%
+```
+
+Kết quả kỳ vọng của phiên bản hiện tại: 3 suites, 48 tests (36 integration và 12 unit). Exit code 0 và JSON có `success: true`, `numFailedTests: 0`, `numPassedTests: 48` mới xác nhận lượt chạy đầy đủ thành công. Không sử dụng JSON cũ nếu lượt chạy mới không tạo được file. Kiểm tra log/JSON để loại bỏ thông tin bí mật trước khi chia sẻ; không sửa trạng thái test để tạo kết quả PASS. Các file `.log` có thể bị `.gitignore` loại trừ; nếu cần nộp qua Git, chỉ force-add log đã kiểm tra.
 
 Nên reset dữ liệu test trước mỗi lượt chạy đầy đủ vì một số test thay đổi dữ liệu và role. Kết thúc kiểm thử, đóng PowerShell test và mở terminal mới để chạy demo theo `.env`.
 
-### 6.3. Đọc kết quả
+### 6.3. Kiểm tra kết nối và đọc kết quả
+
+Trước khi chạy integration, kiểm tra pool bằng đúng biến môi trường test đã thiết lập (lệnh dùng được trong CMD và PowerShell):
+
+```cmd
+node -e "const db=require('./src/config/db'); db.query('SELECT DATABASE() AS db, CURRENT_USER() AS account, VERSION() AS version').then(([r])=>console.log(r)).catch(e=>{console.error(e.code,e.message);process.exitCode=1}).finally(()=>db.end())"
+```
+
+Kết quả phải là `university_records_test` và `urs_test_app@localhost`. Nếu sai, dừng kiểm thử và kiểm tra lại cấu hình. Có thể chạy lệnh tương tự trước `npm start` trong terminal demo để xác minh `university_records` và `urs_app@localhost`.
 
 - ALLOW: thao tác hợp lệ phải được cho phép.
 - REJECT: thao tác trái quyền hoặc dữ liệu không hợp lệ phải bị từ chối.
@@ -228,7 +265,11 @@ Lệnh thứ hai chỉ áp dụng sau khi tạo môi trường test. Bảng `aud
 | PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED | Kiểm tra cơ chế xác thực MySQL; ưu tiên TLS xác minh CA hoặc khóa RSA server đáng tin cậy. |
 | SELECT with locking clause denied | Kiểm tra phiên bản MySQL và quyền; không cấp ALL PRIVILEGES để né lỗi. |
 
-**Lưu ý kết nối MySQL:** Source hiện tại chỉ bật `allowPublicKeyRetrieval` cho development trên localhost. Script provisioning và môi trường test không bật tùy chọn này. Nếu MySQL yêu cầu full authentication bằng `caching_sha2_password`, có thể cần cấu hình TLS/khóa server đáng tin cậy trong script provisioning và `src/config/db.js` trước khi chạy. Không tắt xác minh chứng chỉ hoặc mở quyền root cho ứng dụng để khắc phục.
+**Lưu ý kết nối MySQL:** `src/config/db.js` bật `allowPublicKeyRetrieval` cho development và test khi host là `localhost` hoặc `127.0.0.1`. Tùy chọn này hỗ trợ full authentication của `caching_sha2_password` trong môi trường demo cục bộ, nhưng không xác minh danh tính server. Không bật cho production hoặc host từ xa.
+
+Nếu lỗi xuất hiện khi chạy `npm run db:setup`, cần phân biệt đây là kết nối quản trị riêng trong `scripts/provision-db.js`, không sử dụng pool trong `db.js`. Bản cập nhật này chưa thay đổi provisioning. Kiểm tra MySQL service và thông tin quản trị; nếu vẫn gặp lỗi RSA, cần cấu hình TLS xác minh CA hoặc khóa RSA server đáng tin cậy cho kết nối provisioning trước khi tiếp tục. Không cấp quyền root cho runtime, không tắt xác minh chứng chỉ và không đổi plugin xác thực chỉ để né lỗi.
+
+Nếu negative test CSRF in `EBADCSRFTOKEN` hoặc Node in cảnh báo `DEP0044`, kiểm tra kết quả Jest cuối cùng: log cảnh báo hoặc lỗi được mong đợi không tự đồng nghĩa với testcase FAIL. Nếu có HTTP 500 hoặc assertion FAIL, cần điều tra nguyên nhân thực tế.
 
 ## 9. Phạm vi và giới hạn
 

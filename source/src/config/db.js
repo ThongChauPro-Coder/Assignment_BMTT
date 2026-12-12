@@ -1,6 +1,9 @@
 const mysql = require('mysql2/promise');
 const e = require('./env');
 
+const isLocalDatabase = ['localhost', '127.0.0.1'].includes(e.db.host);
+const isLocalEnvironment = ['development', 'test'].includes(e.nodeEnv);
+
 module.exports = mysql.createPool({
     host: e.db.host,
     port: e.db.port,
@@ -9,8 +12,7 @@ module.exports = mysql.createPool({
     password: e.db.password,
 
     allowPublicKeyRetrieval:
-        e.nodeEnv === 'development' &&
-        ['localhost', '127.0.0.1'].includes(e.db.host),
+        isLocalEnvironment && isLocalDatabase,
 
     waitForConnections: true,
     connectionLimit: e.db.connectionLimit,
